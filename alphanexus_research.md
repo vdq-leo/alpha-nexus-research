@@ -62,16 +62,240 @@ print(btc.data.head())
 ### `data.tradable_tickers(asset_class)`
 Retrieves a list of all tradable tickers supported by the platform for a given asset class.
 
-**Arguments:**
-- `asset_class` (str): The asset class (e.g., `'crypto'`).
+**Parameters:**
+- `asset_class` : *str*
+  The asset class (e.g., `'crypto'`, `'commodity'`).
+- `client` : *Client, optional*
+  Explicit client instance (defaults to global client).
 
 **Returns:**
-- `List[dict]`: A list of dictionaries containing metadata for each tradable asset.
+- `list[dict]` : Metadata dictionaries for each tradable asset.
 
-**Example:**
+**Examples:**
 ```python
 tickers = anr.data.tradable_tickers('crypto')
-print([t['symbol'] for t in tickers])
+print([t['symbol'] for t in tickers[:5]])
+```
+
+---
+
+### `data.capabilities(client=None)`
+Return a warehouse-wide summary of supported asset classes, exchanges, historical/live resolutions, COT coverage, and WebSocket streams.
+
+**Parameters:**
+- `client` : *Client, optional*
+
+**Returns:**
+- `dict` : Summary containing `total_symbols`, `asset_classes`, `cot`, `websocket`, and `ohlcv_quality`.
+
+**Examples:**
+```python
+caps = anr.data.capabilities()
+for ac in caps["asset_classes"]:
+    print(ac["asset_class"], ac["exchanges"], ac["backtest_resolutions"])
+```
+
+---
+
+### `data.assets(asset_class=None, exchange=None, search=None, has_backtest=None, has_livetrade=None, has_cot=None, limit=100, offset=0, client=None)`
+Search and filter the supported asset catalog.
+
+**Parameters:**
+- `asset_class` : *str, optional* — `'crypto'`, `'commodity'`, `'equity'`, `'forex'`, `'indices'`.
+- `exchange` : *str, optional* — e.g., `'binancefutures'`, `'mxv'`, `'nyse'`, `'kospi'`.
+- `search` : *str, optional* — Substring match on `symbol` or `canonical_name`.
+- `has_backtest` : *bool, optional* — Filter assets with historical Parquet data.
+- `has_livetrade` : *bool, optional* — Filter assets with live Redis/WebSocket feeds.
+- `has_cot` : *bool, optional* — Filter assets mapped to CFTC COT contracts.
+- `limit` : *int, default 100* — Max rows (1–1000).
+- `offset` : *int, default 0* — Pagination offset.
+
+**Returns:**
+- `list[dict]` : Asset records with `symbol`, `canonical_name`, `asset_class`, `exchange`, `backtest_resolutions`, `livetrade_resolutions`, `has_cot`, `cot_contract_code`, and `ws_endpoint`.
+
+**Examples:**
+```python
+# Find all commodities that have COT positioning data
+cot_items = anr.data.assets(asset_class="commodity", has_cot=True, limit=50)
+```
+
+---
+
+### `data.cot_metadata(client=None)`
+Return CFTC Commitment of Traders metadata (families, asset classes, sectors, date coverage, and contract counts).
+
+**Returns:**
+- `dict`
+
+**Examples:**
+```python
+meta = anr.data.cot_metadata()
+print(meta["cot"]["families"])  # ['legacy', 'disagg', 'tff', 'cit']
+```
+
+---
+
+### `data.cot_markets(asset_class=None, sector=None, search=None, benchmark_only=False, limit=500, client=None)`
+List normalized CFTC COT contracts from `dim_market`.
+
+**Parameters:**
+- `asset_class` : *str, optional* — e.g., `'COMMODITY'`, `'FOREX'`, `'CRYPTO'`, `'RATES'`.
+- `sector` : *str, optional* — e.g., `'metals'`, `'energy'`, `'grains'`.
+- `search` : *str, optional* — Search by symbol, underlying, or contract name.
+- `benchmark_only` : *bool, default False* — Return only benchmark contracts.
+- `limit` : *int, default 500*
+
+**Returns:**
+- `list[dict]`
+
+**Examples:**
+```python
+metals = anr.data.cot_markets(sector="metals", benchmark_only=True)
+```
+
+---
+
+### `data.cot_symbol(symbol, family='disagg', scope='COMBINED', limit=52, client=None)`
+Fetch unified instrument profile, OHLCV catalog, and recent COT rows for a symbol or CFTC contract code.
+
+**Parameters:**
+- `symbol` : *str* — Ticker, alias, or CFTC code (e.g., `'GOLD'`, `'HG'`, `'EURUSD'`, `'088691'`).
+- `family` : *{'disagg', 'tff', 'legacy', 'cit'}, default 'disagg'*
+- `scope` : *{'COMBINED', 'FUTURES_ONLY'}, default 'COMBINED'*
+- `limit` : *int, default 52*
+
+**Returns:**
+- `dict`
+
+**Examples:**
+```python
+info = anr.data.cot_symbol("GOLD", family="disagg", limit=10)
+print(info["cftc_contract_code"], info["ohlcv_catalog"])
+```
+
+---
+
+### `data.cot_positioning(symbol, family='disagg', scope='COMBINED', start_ts=None, end_ts=None, limit=2000, full=False, client=None)`
+Fetch weekly COT net positioning, `%OI`, and 52-week Z-score time series as a `DataFrame`.
+
+**Parameters:**
+- `symbol` : *str* — Ticker, alias, or CFTC contract code.
+- `family` : *{'disagg', 'tff', 'legacy', 'cit'}, default 'disagg'*
+- `scope` : *{'COMBINED', 'FUTURES_ONLY'}, default 'COMBINED'*
+- `start_ts`, `end_ts` : *int, optional* — Unix epoch seconds bounds.
+- `limit` : *int, default 2000*
+- `full` : *bool, default False* — Include all raw CFTC columns if `True`.
+
+**Returns:**
+- `pd.DataFrame`
+
+**Examples:**
+```python
+df_cot = anr.data.cot_positioning("GOLD", family="legacy", limit=260)
+print(df_cot[["report_time", "release_time", "noncomm_net", "noncomm_net_zscore_52w"]].tail())
+```
+
+---
+
+### `data.cot_latest(family='disagg', scope='COMBINED', asset_class=None, benchmark_only=True, symbol=None, client=None)`
+Fetch the latest weekly COT cross-market snapshot (including week-over-week deltas) as a `DataFrame`.
+
+**Parameters:**
+- `family` : *{'disagg', 'tff', 'legacy', 'cit'}, default 'disagg'*
+- `scope` : *{'COMBINED', 'FUTURES_ONLY'}, default 'COMBINED'*
+- `asset_class` : *str, optional*
+- `benchmark_only` : *bool, default True*
+- `symbol` : *str, optional*
+
+**Returns:**
+- `pd.DataFrame`
+
+**Examples:**
+```python
+latest = anr.data.cot_latest(family="disagg", benchmark_only=True)
+print(latest.sort_values("mm_net_zscore_52w", ascending=False).head(10))
+```
+
+---
+
+### `data.combined(symbol, interval='1d', exchange=None, family='disagg', scope='COMBINED', start_ts=None, end_ts=None, client=None)`
+Fetch lookahead-safe OHLCV + CFTC COT dataset aligned on `release_timestamp <= bar_timestamp`.
+
+**Parameters:**
+- `symbol` : *str* — e.g., `'GOLD'`, `'COPPER'`, `'CRUDE_OIL'`, `'EURUSD'`.
+- `interval` : *{'1d', '1h', '4h', '15m', '5m', '1m'}, default '1d'*
+- `exchange` : *str, optional*
+- `family` : *{'disagg', 'tff', 'legacy', 'cit'}, default 'disagg'*
+- `scope` : *{'COMBINED', 'FUTURES_ONLY'}, default 'COMBINED'*
+- `start_ts`, `end_ts` : *int, optional* — Unix epoch seconds bounds.
+
+**Returns:**
+- `AssetData` — Ready to pass directly to `anr.backtest.build_position()`.
+
+**Examples:**
+```python
+gold = anr.data.combined("GOLD", interval="1d", family="disagg")
+df = gold.data
+```
+
+---
+
+### `data.hub_metadata(client=None)`
+Fetch Commodity Hub metadata: dataset row counts, date ranges, filters, and snake_case `asset_classes`, `sectors`, and `sources`.
+
+**Returns:**
+- `dict`
+
+**Examples:**
+```python
+meta = anr.data.hub_metadata()
+print(meta["datasets"].keys())
+print(meta["series"]["sectors"])
+```
+
+---
+
+### `data.hub_series(asset_class=None, sector=None, source=None, symbol=None, search=None, limit=500, client=None)`
+Filter normalized non-COT series metadata from `dim_series`.
+
+**Parameters:**
+- `asset_class` : *str, optional* — `'climate'`, `'commodity'`, `'macro'`.
+- `sector` : *str, optional* — `'energy'`, `'grains_and_oilseeds'`, `'inventory'`, `'macro_and_rates'`, `'metals'`, `'other'`, `'softs'`, `'weather_and_climate'`.
+- `source` : *str, optional* — `'cme_bulletin'`, `'eia'`, `'fed_h10'`, `'noaa_cpc'`, `'us_drought_monitor'`, `'us_treasury'`, `'world_bank_pink_sheet'`.
+- `symbol` : *str, optional* — e.g., `'HG'`, `'GC'`, `'CL'`.
+- `search` : *str, optional*
+- `limit` : *int, default 500*
+
+**Returns:**
+- `list[dict]`
+
+**Examples:**
+```python
+grains = anr.data.hub_series(sector="grains_and_oilseeds")
+```
+
+---
+
+### `data.hub_data(dataset, symbol=None, source=None, underlying=None, commodity=None, series_id=None, metric=None, area_code=None, start=None, end=None, limit=2000, client=None)`
+Query any Commodity Hub Silver dataset as a `pd.DataFrame`.
+
+**Parameters:**
+- `dataset` : *{'market_daily_bars', 'world_bank_monthly_prices', 'macro_daily', 'inventory_observations', 'climate_observations', 'fundamental_vintages'}*
+- `symbol` : *str, optional* — e.g., `'HG'`, `'GC'`, `'CL'`.
+- `source` : *str, optional* — e.g., `'fed_h10'`, `'us_treasury'`, `'eia'`, `'noaa_cpc'`, `'us_drought_monitor'`, `'world_bank_pink_sheet'`.
+- `underlying`, `commodity`, `series_id`, `metric`, `area_code` : *str, optional* — Dataset-specific filters.
+- `start`, `end` : *str, optional* — Date bounds in `'YYYY-MM-DD'`.
+- `limit` : *int, default 2000* — Max rows (1–20000).
+
+**Returns:**
+- `pd.DataFrame`
+
+**Examples:**
+```python
+usd = anr.data.hub_data("macro_daily", source="fed_h10", start="2024-01-01")
+wb_copper = anr.data.hub_data("world_bank_monthly_prices", symbol="HG", start="2020-01-01")
+eia_oil = anr.data.hub_data("inventory_observations", source="eia", start="2024-01-01")
+drought = anr.data.hub_data("climate_observations", source="us_drought_monitor", start="2024-01-01")
 ```
 
 ---

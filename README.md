@@ -102,28 +102,89 @@ results.summary()
 results.plot()
 ```
 
+### Example 3: COT Positioning + Point-in-Time Combined Backtest
+
+```python
+import alphanexus as an
+import alphanexus.research as anr
+import numpy as np
+import pandas as pd
+
+an.login(email="user@example.com", password="password")
+
+# 1. Discover assets that have CFTC COT coverage
+cot_assets = anr.data.assets(has_cot=True, limit=20)
+print([a["symbol"] for a in cot_assets[:5]])
+
+# 2. Fetch lookahead-safe OHLCV + COT joined on release_timestamp <= bar_timestamp
+gold = anr.data.combined("GOLD", interval="1d", family="disagg", scope="COMBINED")
+df = gold.data
+print(df[["datetime", "Close", "mm_net", "mm_net_pct_oi", "mm_net_zscore_52w"]].tail())
+
+# 3. Build a COT Z-score signal (long when Managed Money Z-score > 0.5)
+sig = pd.Series(np.where(df["mm_net_zscore_52w"] > 0.5, 1.0, 0.0), index=df["datetime"])
+target = anr.backtest.build_position(gold, sig)
+results = anr.backtest.run(target, capital=100000.0)
+results.summary()
+```
+
+### Example 4: Macro, World Bank Prices, Inventories & Climate (Commodity Hub)
+
+```python
+import alphanexus.research as anr
+
+# Discover available datasets & snake_case filters
+meta = anr.data.hub_metadata()
+print(meta["series"]["sectors"])   # ['energy', 'grains_and_oilseeds', 'inventory', 'macro_and_rates', ...]
+print(meta["series"]["sources"])   # ['cme_bulletin', 'eia', 'fed_h10', 'noaa_cpc', ...]
+
+# Fetch US Broad Dollar Index (Fed H.10)
+usd = anr.data.hub_data("macro_daily", source="fed_h10", start="2024-01-01")
+
+# Fetch World Bank monthly Copper prices
+wb_hg = anr.data.hub_data("world_bank_monthly_prices", symbol="HG", start="2020-01-01")
+
+# Fetch EIA crude oil inventories & NOAA RONI climate index
+eia = anr.data.hub_data("inventory_observations", source="eia", start="2024-01-01")
+roni = anr.data.hub_data("climate_observations", source="noaa_cpc", start="2020-01-01")
+```
+
 ---
 
 ## API Reference
 
-### `alphanexus.login(email, password, base_url)`
-Initialize the global SDK client using credentials.
-- `email` *(str)*: Your Alpha Nexus email.
-- `password` *(str)*: Your Alpha Nexus password.
-- `base_url` *(str, optional)*: API base URL. Defaults to `https://alpha-nexus.the20.sg`.
+### Authentication
+- `alphanexus.login(email, password, base_url="https://alpha-nexus.the20.sg")`
+- `alphanexus.init(token, base_url="https://alpha-nexus.the20.sg")`
 
-### `alphanexus.init(token, base_url)`
-Initialize the global SDK client using a session token.
-- `token` *(str)*: Your Alpha Nexus session token.
-- `base_url` *(str, optional)*: API base URL. Defaults to `https://alpha-nexus.the20.sg`.
+### `alphanexus.research.data`
 
-### `alphanexus.research.data.history(symbol, asset_class, interval, exchange)`
-Fetch historical OHLCV data.
-- Returns: `AssetData` dataclass with `.data` (DataFrame), `.info` (dict), and `.symbol` (str).
+#### OHLCV & Discovery
+| Function | Returns | Description |
+|---|---|---|
+| `history(symbol, asset_class, interval, exchange="binance")` | `AssetData \| list[AssetData]` | Historical OHLCV bars (`datetime`, `Open`, `High`, `Low`, `Close`, `Volume`). |
+| `tradable_tickers(asset_class)` | `list[dict]` | List tradable tickers and `backtest_resolutions`. |
+| `capabilities()` | `dict` | Warehouse summary: asset classes, exchanges, resolutions, COT & WS coverage. |
+| `assets(asset_class=None, exchange=None, search=None, has_backtest=None, has_livetrade=None, has_cot=None, limit=100, offset=0)` | `list[dict]` | Searchable asset catalog with resolution & COT flags. |
 
-### `alphanexus.research.data.tradable_tickers(asset_class)`
-List all available symbols for a given asset class.
-- Returns: `list[dict]`
+#### CFTC Commitment of Traders (COT)
+| Function | Returns | Description |
+|---|---|---|
+| `cot_metadata()` | `dict` | COT families (`legacy`, `disagg`, `tff`, `cit`), sectors, and date coverage. |
+| `cot_markets(asset_class=None, sector=None, search=None, benchmark_only=False, limit=500)` | `list[dict]` | Normalized CFTC contract directory. |
+| `cot_symbol(symbol, family="disagg", scope="COMBINED", limit=52)` | `dict` | Unified profile, OHLCV catalog, and recent COT rows for a symbol. |
+| `cot_positioning(symbol, family="disagg", scope="COMBINED", start_ts=None, end_ts=None, limit=2000, full=False)` | `pd.DataFrame` | Weekly COT net positioning, `%OI`, and 52w Z-score series. |
+| `cot_latest(family="disagg", scope="COMBINED", asset_class=None, benchmark_only=True, symbol=None)` | `pd.DataFrame` | Latest weekly COT snapshot + WoW delta across markets. |
+| `combined(symbol, interval="1d", exchange=None, family="disagg", scope="COMBINED", start_ts=None, end_ts=None)` | `AssetData` | Lookahead-safe OHLCV + COT join (`release_timestamp <= bar_timestamp`). |
+
+#### Commodity Hub (Macro, Prices, Inventories & Climate)
+| Function | Returns | Description |
+|---|---|---|
+| `hub_metadata()` | `dict` | Dataset row counts, date ranges, and snake_case `asset_classes`, `sectors`, `sources`. |
+| `hub_series(asset_class=None, sector=None, source=None, symbol=None, search=None, limit=500)` | `list[dict]` | Filter normalized `dim_series` catalog. |
+| `hub_data(dataset, symbol=None, source=None, underlying=None, commodity=None, series_id=None, metric=None, area_code=None, start=None, end=None, limit=2000)` | `pd.DataFrame` | Query `world_bank_monthly_prices`, `macro_daily`, `inventory_observations`, `climate_observations`, `market_daily_bars`, or `fundamental_vintages`. |
+
+See [alphanexus_research.md](alphanexus_research.md) for full pandas-style parameter & return docs.
 
 ### `alphanexus.research.backtest.build_position(asset, position_series)`
 Package asset metadata with a signal Series.
