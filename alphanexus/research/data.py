@@ -286,3 +286,69 @@ def combined(
     df = _request_warehouse("/api/research/combined", params=params, client=client, as_parquet=True)
     return AssetData(info={k: v for k, v in params.items() if v is not None}, data=df)
 
+
+def hub_metadata(client: Optional[Client] = None) -> dict:
+    """Fetch Commodity Hub datasets, row counts, date ranges, and dim_series summary."""
+    data = _request_warehouse("/api/research/commodity-hub/metadata", client=client)
+    return data.get("data", data)
+
+
+def hub_series(
+    asset_class: Optional[str] = None,
+    sector: Optional[str] = None,
+    source: Optional[str] = None,
+    symbol: Optional[str] = None,
+    search: Optional[str] = None,
+    limit: int = 500,
+    client: Optional[Client] = None,
+) -> List[dict]:
+    """List normalized Commodity Hub series from dim_series."""
+    data = _request_warehouse(
+        "/api/research/commodity-hub/series",
+        params={
+            "asset_class": asset_class,
+            "sector": sector,
+            "source": source,
+            "symbol": symbol,
+            "search": search,
+            "limit": limit,
+        },
+        client=client,
+    )
+    return data.get("data", [])
+
+
+def hub_data(
+    dataset: str,
+    symbol: Optional[str] = None,
+    source: Optional[str] = None,
+    underlying: Optional[str] = None,
+    commodity: Optional[str] = None,
+    series_id: Optional[str] = None,
+    metric: Optional[str] = None,
+    area_code: Optional[str] = None,
+    start: Optional[str] = None,
+    end: Optional[str] = None,
+    limit: int = 2000,
+    client: Optional[Client] = None,
+) -> pd.DataFrame:
+    """Fetch a Commodity Hub Silver dataset (world_bank_monthly_prices, macro_daily, inventory_observations, climate_observations, market_daily_bars, fundamental_vintages) as a DataFrame."""
+    return _request_warehouse(
+        f"/api/research/commodity-hub/data/{dataset}",
+        params={
+            "symbol": symbol,
+            "source": source,
+            "underlying": underlying,
+            "commodity": commodity,
+            "series_id": series_id,
+            "metric": metric,
+            "area_code": area_code,
+            "start": start,
+            "end": end,
+            "limit": limit,
+        },
+        client=client,
+        as_parquet=True,
+    )
+
+
