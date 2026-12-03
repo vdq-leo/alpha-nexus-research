@@ -54,3 +54,27 @@ class Client:
         if not self.token:
             raise AuthenticationError("No token available. Please call login() or initialize Client with a token.")
         return {"Authorization": f"Bearer {self.token}"}
+
+    def profile(self) -> dict:
+        """Fetch the authenticated user's profile, plan, and access rank (1 or 2)."""
+        try:
+            resp = self.session.get(f"{self.base_url}/api/user/profile", headers=self.get_auth_headers())
+            if resp.status_code == 200:
+                return resp.json()
+            raise AuthenticationError(f"Profile fetch failed: HTTP {resp.status_code} - {resp.text}")
+        except requests.RequestException as e:
+            raise APIConnectionError(f"Network error fetching profile: {e}")
+
+    def rank(self) -> int:
+        """Return the authenticated user's access rank (1 = OHLCV/backtest, 2 = COT/Hub/WS)."""
+        return int(self.profile().get("rank", 1))
+
+    def ws_ticket(self) -> dict:
+        """Request a short-lived WebSocket ticket (requires Rank 2 / pro plan)."""
+        try:
+            resp = self.session.get(f"{self.base_url}/api/research/ws-ticket", headers=self.get_auth_headers())
+            if resp.status_code == 200:
+                return resp.json()
+            raise APIConnectionError(f"WS ticket failed: HTTP {resp.status_code} - {resp.text}")
+        except requests.RequestException as e:
+            raise APIConnectionError(f"Network error requesting WS ticket: {e}")
