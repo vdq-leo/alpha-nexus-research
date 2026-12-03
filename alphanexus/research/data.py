@@ -195,41 +195,32 @@ def cot_markets(
 
 def cot_symbol(
     symbol: str,
-    family: Optional[str] = None,
-    report_scope: Optional[str] = None,
-    start: Optional[str] = None,
-    end: Optional[str] = None,
-    start_ts: Optional[int] = None,
-    end_ts: Optional[int] = None,
-    limit: int = 2000,
+    family: str = "disagg",
+    scope: str = "COMBINED",
+    limit: int = 52,
     client: Optional[Client] = None,
-) -> pd.DataFrame:
-    """Fetch historical CFTC COT rows for a symbol or contract code as a DataFrame."""
-    return _request_warehouse(
+) -> dict:
+    """Fetch unified profile, OHLCV availability, and recent COT rows for a symbol or contract code."""
+    data = _request_warehouse(
         f"/api/research/cot/symbol/{symbol}",
         params={
             "family": family,
-            "report_scope": report_scope,
-            "start": start,
-            "end": end,
-            "start_ts": start_ts,
-            "end_ts": end_ts,
+            "scope": scope,
             "limit": limit,
         },
         client=client,
-        as_parquet=True,
     )
+    return data.get("data", data)
 
 
 def cot_positioning(
     symbol: str,
-    family: str = "legacy",
-    report_scope: str = "ALL",
-    start: Optional[str] = None,
-    end: Optional[str] = None,
+    family: str = "disagg",
+    scope: str = "COMBINED",
     start_ts: Optional[int] = None,
     end_ts: Optional[int] = None,
     limit: int = 2000,
+    full: bool = False,
     client: Optional[Client] = None,
 ) -> pd.DataFrame:
     """Fetch computed COT net positioning, %OI, and Z-score metrics as a DataFrame."""
@@ -238,12 +229,11 @@ def cot_positioning(
         params={
             "symbol": symbol,
             "family": family,
-            "report_scope": report_scope,
-            "start": start,
-            "end": end,
+            "scope": scope,
             "start_ts": start_ts,
             "end_ts": end_ts,
             "limit": limit,
+            "full": full,
         },
         client=client,
         as_parquet=True,
@@ -251,55 +241,47 @@ def cot_positioning(
 
 
 def cot_latest(
-    family: str = "legacy",
+    family: str = "disagg",
+    scope: str = "COMBINED",
     asset_class: Optional[str] = None,
-    sector: Optional[str] = None,
-    benchmark_only: bool = False,
-    limit: int = 500,
+    benchmark_only: bool = True,
+    symbol: Optional[str] = None,
     client: Optional[Client] = None,
 ) -> pd.DataFrame:
     """Fetch latest cross-market CFTC COT snapshot as a DataFrame."""
-    return _request_warehouse(
+    data = _request_warehouse(
         "/api/research/cot/latest",
         params={
             "family": family,
+            "scope": scope,
             "asset_class": asset_class,
-            "sector": sector,
             "benchmark_only": benchmark_only,
-            "limit": limit,
+            "symbol": symbol,
         },
         client=client,
-        as_parquet=True,
     )
+    return pd.DataFrame(data.get("data", []))
 
 
 def combined(
     symbol: str,
     interval: str = "1d",
-    asset_class: Optional[str] = None,
     exchange: Optional[str] = None,
-    cot_family: str = "legacy",
-    report_scope: str = "ALL",
-    start: Optional[str] = None,
-    end: Optional[str] = None,
+    family: str = "disagg",
+    scope: str = "COMBINED",
     start_ts: Optional[int] = None,
     end_ts: Optional[int] = None,
-    limit: int = 5000,
     client: Optional[Client] = None,
 ) -> AssetData:
     """Fetch point-in-time joined OHLCV + CFTC COT data as an AssetData object."""
     params = {
         "symbol": symbol,
         "interval": interval,
-        "asset_class": asset_class,
         "exchange": exchange,
-        "cot_family": cot_family,
-        "report_scope": report_scope,
-        "start": start,
-        "end": end,
+        "family": family,
+        "scope": scope,
         "start_ts": start_ts,
         "end_ts": end_ts,
-        "limit": limit,
     }
     df = _request_warehouse("/api/research/combined", params=params, client=client, as_parquet=True)
     return AssetData(info={k: v for k, v in params.items() if v is not None}, data=df)
