@@ -300,6 +300,69 @@ drought = anr.data.hub_data("climate_observations", source="us_drought_monitor",
 
 ---
 
+### Unified Alt-Data Plugins (Factory Parity — Recommended)
+
+These functions query the **exact same point-in-time Alt-Data pipeline** used by `ctx.add_alt(...)` in Factory Backtest, Optimization, PaperTrade, and RealTrade. Every row is indexed by its public UTC `release_ts` (`datetime64[ns]`), eliminating lookahead bias.
+
+#### `data.alt_plugins(client=None)`
+List all registered Alt-Data datasets, including their cadence, release schedule, sample targets, available fields, and query parameters.
+
+**Returns:** `list[dict]`
+
+#### `data.alt_targets(dataset, tier="silver", client=None)`
+List all available targets inside a dataset (for example, all 116 COT markets across `COMMODITY`, `CRYPTO`, `EQUITY`, `FOREX`, and `RATES`, or all `macro` / `cme_bars` / `world_bank` / `climate` targets).
+
+**Parameters:**
+- `dataset` : *str* — `'cot'`, `'snd'`, `'inventory'`, `'macro'`, `'cme_bars'`, `'world_bank'`, `'climate'`, or a custom derived dataset.
+- `tier` : *str, default `'silver'`* — `'silver'` (Raw/Base) or `'gold'` (Derived/Curated).
+
+**Returns:** `list[dict]` — Each item includes `target`, `name`, `category`, and (for `cot`) `recommended_family` (`'disagg'` vs `'tff'`).
+
+#### `data.alt_check(dataset, target, tier="silver", client=None, **params)`
+Run point-in-time, monotonicity, freshness, and anti-lookahead (`release_ts >= obs_timestamp`) checks on an Alt-Data feed.
+
+**Returns:** `dict`
+
+#### `data.alt_data(dataset, target, tier="silver", start=None, end=None, limit=None, raw_ohlcv=False, client=None, **params)`
+Fetch an Alt-Data feed as a UTC `datetime`-indexed `pd.DataFrame` matching Factory's `PyAltFeed.df()`.
+
+**Parameters:**
+- `dataset` : *str* — Dataset name (`'cot'`, `'snd'`, `'inventory'`, `'macro'`, `'cme_bars'`, `'world_bank'`, `'climate'`, etc.).
+- `target` : *str* — Target symbol / series / region (e.g. `'SILVER'`, `'BTC'`, `'ES'`, `'US10Y_REAL'`, `'CL'`, `'SI'`, `'CONUS'`).
+- `tier` : *str, default `'silver'`* — `'silver'` (Raw/Base) or `'gold'` (Derived/Curated).
+- `start`, `end` : *int | float | str | pd.Timestamp, optional* — Start/end filter (ISO date string or UTC epoch seconds).
+- `limit` : *int, optional* — Return the latest `N` releases.
+- `raw_ohlcv` : *bool, default False* — Keep internal Go-engine adapter columns (`Open/High/Low/Close/Volume`).
+- `**params` : Dataset-specific options (e.g. `family='disagg'` or `family='tff'`, `scope='COMBINED'`).
+
+**Examples:**
+```python
+import pandas as pd
+import alphanexus.research as anr
+
+# 1. Discover datasets & targets
+plugins = anr.data.alt_plugins()
+cot_markets = anr.data.alt_targets("cot")
+
+# 2. Fetch point-in-time Alt-Data (zero lookahead)
+silver_cot = anr.data.alt_data("cot", "SILVER", family="disagg")
+btc_cot    = anr.data.alt_data("cot", "BTC", family="tff")
+real10y    = anr.data.alt_data("macro", "US10Y_REAL", start="2024-01-01")
+
+# 3. Align weekly COT onto 1h SIE bars without lookahead using merge_asof
+sie = anr.data.history("SIE", asset_class="commodity", interval="1h", exchange="mxv")
+px = sie.data.sort_values("datetime")
+px["datetime"] = pd.to_datetime(px["datetime"]).dt.tz_localize(None)
+merged = pd.merge_asof(
+    px,
+    silver_cot[["m_money_net_pct_oi", "open_interest"]].reset_index(),
+    on="datetime",
+    direction="backward",
+)
+```
+
+---
+
 ## 3. Helper Module (`alphanexus.research.helper`)
 
 ### `helper.merge_data(assets, target_col)`

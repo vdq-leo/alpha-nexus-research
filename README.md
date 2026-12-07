@@ -149,6 +149,36 @@ eia = anr.data.hub_data("inventory_observations", source="eia", start="2024-01-0
 roni = anr.data.hub_data("climate_observations", source="noaa_cpc", start="2020-01-01")
 ```
 
+### Example 5: Unified Alt-Data Plugins (Recommended — Exact Factory Parity)
+
+Use `alt_plugins`, `alt_targets`, and `alt_data` to get the **exact same point-in-time `release_ts`-indexed DataFrames** used by `ctx.add_alt(...)` in Factory strategies (zero lookahead bias):
+
+```python
+import alphanexus as an
+import alphanexus.research as anr
+
+an.login(email="user@example.com", password="password")
+
+# 1. Discover all Alt-Data datasets, fields, and release schedules
+for p in anr.data.alt_plugins():
+    print(p["name"], p["cadence"], list(p.get("fields", {}).keys())[:5])
+
+# 2. List all targets inside a dataset (e.g. 116 COT markets across Commodity/Crypto/Equity/FX/Rates)
+cot_targets = anr.data.alt_targets("cot")
+print([t for t in cot_targets if t["category"] in ("CRYPTO", "EQUITY")])
+
+# 3. Fetch point-in-time aligned Alt-Data (indexed by UTC release datetime)
+silver_cot = anr.data.alt_data("cot", "SILVER", family="disagg")
+btc_cot    = anr.data.alt_data("cot", "BTC", family="tff")
+real10y    = anr.data.alt_data("macro", "US10Y_REAL", start="2024-01-01")
+eia_cl     = anr.data.alt_data("inventory", "CL", start="2024-01-01")
+snd_si     = anr.data.alt_data("snd", "SI")
+
+# 4. Run anti-lookahead & freshness audit
+report = anr.data.alt_check("cot", "BTC", family="tff")
+print(report["valid"], report["checks"])
+```
+
 ---
 
 ## API Reference
@@ -167,7 +197,15 @@ roni = anr.data.hub_data("climate_observations", source="noaa_cpc", start="2020-
 | `capabilities()` | `dict` | Warehouse summary: asset classes, exchanges, resolutions, COT & WS coverage. |
 | `assets(asset_class=None, exchange=None, search=None, has_backtest=None, has_livetrade=None, has_cot=None, limit=100, offset=0)` | `list[dict]` | Searchable asset catalog with resolution & COT flags. |
 
-#### CFTC Commitment of Traders (COT)
+#### Unified Alt-Data Plugins (Factory Parity — Recommended)
+| Function | Returns | Description |
+|---|---|---|
+| `alt_plugins()` | `list[dict]` | List all registered Alt-Data datasets (`cot`, `snd`, `inventory`, `macro`, `cme_bars`, `world_bank`, `climate`, plus derived datasets) with fields & release schedules. |
+| `alt_targets(dataset, tier="silver")` | `list[dict]` | List all available targets inside a dataset (e.g. `SILVER`, `BTC`, `ES`, `6E`, `ZN`, `US10Y_REAL`, `CL`, `CONUS`). |
+| `alt_data(dataset, target, tier="silver", start=None, end=None, limit=None, raw_ohlcv=False, **params)` | `pd.DataFrame` | Fetch point-in-time `release_ts`-indexed Alt-Data matching Factory `ctx.add_alt(...)` (zero lookahead bias). |
+| `alt_check(dataset, target, tier="silver", **params)` | `dict` | Run anti-lookahead & freshness validation checks on an Alt-Data feed. |
+
+#### CFTC Commitment of Traders (COT — Legacy Direct)
 | Function | Returns | Description |
 |---|---|---|
 | `cot_metadata()` | `dict` | COT families (`legacy`, `disagg`, `tff`, `cit`), sectors, and date coverage. |
