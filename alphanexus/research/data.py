@@ -352,3 +352,96 @@ def hub_data(
     )
 
 
+def _to_epoch_sec(val: Optional[Union[int, float, str, pd.Timestamp]]) -> Optional[int]:
+    if val is None:
+        return None
+    if isinstance(val, (int, float)):
+        return int(val)
+    ts = pd.Timestamp(val)
+    if ts.tzinfo is None:
+        ts = ts.tz_localize("UTC")
+    else:
+        ts = ts.tz_convert("UTC")
+    return int(ts.timestamp())
+
+
+def alt_plugins(client: Optional[Client] = None) -> List[dict]:
+    """
+    List all registered Alt-Data datasets (cadence, release schedule, sample targets, and fields).
+    Matches the exact datasets available to `ctx.add_alt(...)` in Factory strategies.
+    """
+    res = _request_warehouse("/api/research/alt/plugins", client=client)
+    return res.get("plugins", [])
+
+
+def alt_targets(
+    dataset: str,
+    tier: str = "silver",
+    client: Optional[Client] = None,
+) -> List[dict]:
+    """
+    List all available targets/assets inside an Alt-Data dataset (e.g. all 116 COT symbols).
+    """
+    res = _request_warehouse(
+        "/api/research/alt/targets",
+        params={"dataset": dataset, "tier": tier},
+        client=client,
+    )
+    return res.get("targets", [])
+
+
+def alt_check(
+    dataset: str,
+    target: str,
+    tier: str = "silver",
+    client: Optional[Client] = None,
+    **params,
+) -> dict:
+    """
+    Run point-in-time & anti-lookahead validation on an Alt-Data feed.
+    """
+    q = {"dataset": dataset, "target": target, "tier": tier, **params}
+    res = _request_warehouse("/api/research/alt/check", params=q, client=client)
+    return res.get("report", res)
+
+
+def alt_data(
+    dataset: str,
+    target: str,
+    tier: str = "silver",
+    start: Optional[Union[int, float, str, pd.Timestamp]] = None,
+    end: Optional[Union[int, float, str, pd.Timestamp]] = None,
+    limit: Optional[int] = None,
+    raw_ohlcv: bool = False,
+    client: Optional[Client] = None,
+    **params,
+) -> pd.DataFrame:
+    """
+    Fetch an Alt-Data feed using the exact same point-in-time pipeline as Factory's `ctx.add_alt(...)`.
+
+    - Indexed by UTC `datetime` (public `release_ts`, zero lookahead bias).
+    - Strips internal dummy `Open/High/Low/Close/Volume` columns by default (`raw_ohlcv=False`).
+
+    Example:
+        cot = alphanexus.research.data.alt_data("cot", "SILVER", family="disagg")
+        btc_cot = alphanexus.research.data.alt_data("cot", "BTC", family="tff")
+        r10 = alphanexus.research.data.alt_data("macro", "US10Y_REAL")
+    """
+    q = {
+        "dataset": dataset,
+        "target": target,
+        "tier": tier,
+        "start_ts": _to_epoch_sec(start),
+        "end_ts": _to_epoch_sec(end),
+        "limit": limit,
+        **params,
+    }
+    df = _request_warehouse("/api/research/alt", params=q, client=client, as_parquet=True)
+    if not raw_ohlcv and not df.empty:
+        dummy_cols = [c for c in ("Open", "High", "Low", "Close", "Volume") if c in df.columns]
+        if dummy_cols:
+            df = df.drop(columns=dummy_cols)
+    return df
+
+
+
