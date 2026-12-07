@@ -173,6 +173,7 @@ btc_cot    = anr.data.alt_data("cot", "BTC", family="tff")
 real10y    = anr.data.alt_data("macro", "US10Y_REAL", start="2024-01-01")
 eia_cl     = anr.data.alt_data("inventory", "CL", start="2024-01-01")
 snd_si     = anr.data.alt_data("snd", "SI")
+btc_oi     = anr.data.alt_data("crypto_metrics", "BTCUSDT", resample="1h")
 
 # 4. Run anti-lookahead & freshness audit
 report = anr.data.alt_check("cot", "BTC", family="tff")

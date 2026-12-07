@@ -327,7 +327,7 @@ Run point-in-time, monotonicity, freshness, and anti-lookahead (`release_ts >= o
 Fetch an Alt-Data feed as a UTC `datetime`-indexed `pd.DataFrame` matching Factory's `PyAltFeed.df()`.
 
 **Parameters:**
-- `dataset` : *str* — Dataset name (`'cot'`, `'snd'`, `'inventory'`, `'macro'`, `'cme_bars'`, `'world_bank'`, `'climate'`, etc.).
+- `dataset` : *str* — Dataset name (`'cot'`, `'crypto_metrics'`, `'snd'`, `'inventory'`, `'macro'`, `'cme_bars'`, `'world_bank'`, `'climate'`, etc.).
 - `target` : *str* — Target symbol / series / region (e.g. `'SILVER'`, `'BTC'`, `'ES'`, `'US10Y_REAL'`, `'CL'`, `'SI'`, `'CONUS'`).
 - `tier` : *str, default `'silver'`* — `'silver'` (Raw/Base) or `'gold'` (Derived/Curated).
 - `start`, `end` : *int | float | str | pd.Timestamp, optional* — Start/end filter (ISO date string or UTC epoch seconds).
