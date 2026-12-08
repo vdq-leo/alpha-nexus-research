@@ -333,7 +333,7 @@ Fetch an Alt-Data feed as a UTC `datetime`-indexed `pd.DataFrame` matching Facto
 - `start`, `end` : *int | float | str | pd.Timestamp, optional* — Start/end filter (ISO date string or UTC epoch seconds).
 - `limit` : *int, optional* — Return the latest `N` releases.
 - `raw_ohlcv` : *bool, default False* — Keep internal Go-engine adapter columns (`Open/High/Low/Close/Volume`).
-- `**params` : Dataset-specific options (e.g. `family='disagg'` or `family='tff'`, `scope='COMBINED'`).
+- `**params` : Dataset-specific options (e.g. `resolution='1h'` for `trading_data`, `family='disagg'` or `family='tff'`, `scope='COMBINED'`).
 
 **Examples:**
 ```python
@@ -347,6 +347,7 @@ cot_markets = anr.data.alt_targets("cot")
 # 2. Fetch point-in-time Alt-Data (zero lookahead)
 silver_cot = anr.data.alt_data("cot", "SILVER", family="disagg")
 btc_cot    = anr.data.alt_data("cot", "BTC", family="tff")
+btc_td     = anr.data.alt_data("trading_data", "BTCUSDT", resolution="1h", start="2025-10-01")
 real10y    = anr.data.alt_data("macro", "US10Y_REAL", start="2024-01-01")
 
 # 3. Align weekly COT onto 1h SIE bars without lookahead using merge_asof
@@ -423,7 +424,7 @@ Submits the `PositionTarget` objects to the Alpha Nexus backend engine for vecto
 
 **Example:**
 ```python
-results = anr.backtest.run(positions=multi_targets, broker="binance_futures", auto_normalize=True)
+results = anr.backtest.run(positions=multi_targets, broker="binancefutures", auto_normalize=True)
 ```
 
 ---

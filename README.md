@@ -11,7 +11,9 @@ pip install alphanexus
 Or, to install the latest development version directly from GitHub:
 
 ```bash
-pip install git+https://github.com/CrossNight1/alpha-nexus-research.git
+pip install git+https://github.com/vdq-leo/alpha-nexus-research.git
+# In Google Colab (avoids overwriting Colab's preinstalled pandas/numpy):
+pip install --no-deps --force-reinstall --no-cache-dir git+https://github.com/vdq-leo/alpha-nexus-research.git -q
 ```
 
 ## Authentication
