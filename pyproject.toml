@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "alphanexus"
-version = "0.3.3"
+version = "0.3.4"
 authors = [
   { name="Alpha Nexus", email="contact@the20.sg" },
 ]
