@@ -42,7 +42,7 @@ Fetches historical market data for one or multiple tickers.
 - `symbol` (str | List[str]): A single ticker (e.g., `'BTCUSDT'`) or a list of tickers (e.g., `['BTCUSDT', 'ETHUSDT']`).
 - `asset_class` (str): The asset class (e.g., `'crypto'`, `'stocks'`).
 - `interval` (str): The timeframe resolution (e.g., `'1d'`, `'1h'`, `'15m'`).
-- `exchange` (str): The exchange platform (e.g., `'binancefutures'`, `'alpaca'`).
+- `exchange` (str): The exchange platform (e.g., `'binance_futures'`, `'alpaca'`).
 
 **Returns:**
 - Returns an `AssetData` dataclass (or a list of `AssetData` objects if a list of symbols was passed).
@@ -55,7 +55,7 @@ Fetches historical market data for one or multiple tickers.
 ```python
 import alphanexus.research as anr
 
-btc, eth = anr.data.history(['BTCUSDT', 'ETHUSDT'], asset_class='crypto', interval='1d', exchange='binancefutures')
+btc, eth = anr.data.history(['BTCUSDT', 'ETHUSDT'], asset_class='crypto', interval='1d', exchange='binance_futures')
 print(btc.data.head())
 ```
 
@@ -102,7 +102,7 @@ Search and filter the supported asset catalog.
 
 **Parameters:**
 - `asset_class` : *str, optional* — `'crypto'`, `'commodity'`, `'equity'`, `'forex'`, `'indices'`.
-- `exchange` : *str, optional* — e.g., `'binancefutures'`, `'mxv'`, `'nyse'`, `'kospi'`.
+- `exchange` : *str, optional* — e.g., `'binance_futures'`, `'mxv'`, `'nyse'`, `'kospi'`.
 - `search` : *str, optional* — Substring match on `symbol` or `canonical_name`.
 - `has_backtest` : *bool, optional* — Filter assets with historical Parquet data.
 - `has_livetrade` : *bool, optional* — Filter assets with live Redis/WebSocket feeds.
@@ -424,7 +424,7 @@ Submits the `PositionTarget` objects to the Alpha Nexus backend engine for vecto
 
 **Example:**
 ```python
-results = anr.backtest.run(positions=multi_targets, broker="binancefutures", auto_normalize=True)
+results = anr.backtest.run(positions=multi_targets, broker="binance_futures", auto_normalize=True)
 ```
 
 ---

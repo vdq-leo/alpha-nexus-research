@@ -11,7 +11,7 @@ client.token = 'YtGKhguP5aZlDCBHQk-JeqOHbnZh-DVx'
 client.base_url = 'https://alpha-nexus.the20.sg'
 
 print("Fetching historical data for BTC & ETH...")
-btc, eth = anr.data.history(['BTCUSDT', 'ETHUSDT'], asset_class='crypto', interval='1d', exchange='binancefutures')
+btc, eth = anr.data.history(['BTCUSDT', 'ETHUSDT'], asset_class='crypto', interval='1d', exchange='binance_futures')
 
 print("\n[TEST 1] Testing helper.merge_data()...")
 df_close = anr.helper.merge_data([btc, eth], target_col="close")

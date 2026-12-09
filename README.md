@@ -48,8 +48,8 @@ import numpy as np
 an.login(email="user@example.com", password="password")
 
 # 2. Fetch historical data
-btc = anr.data.history("BTCUSDT", asset_class="crypto", interval="1d", exchange="binancefutures")
-eth = anr.data.history("ETHUSDT", asset_class="crypto", interval="1d", exchange="binancefutures")
+btc = anr.data.history("BTCUSDT", asset_class="crypto", interval="1d", exchange="binance_futures")
+eth = anr.data.history("ETHUSDT", asset_class="crypto", interval="1d", exchange="binance_futures")
 assets = [btc, eth]
 
 # 3. Merge close prices into a single DataFrame
@@ -69,7 +69,7 @@ position_series_list = [signals[a.symbol] for a in assets]
 targets = anr.backtest.build_position(assets, position_series_list)
 
 # 6. Run the backtest engine
-results = anr.backtest.run(targets, capital=100000.0, broker="binancefutures")
+results = anr.backtest.run(targets, capital=100000.0, broker="binance_futures")
 
 # 7. View results
 results.summary()
@@ -87,7 +87,7 @@ import pandas as pd
 
 an.login(email="user@example.com", password="password")
 
-btc = anr.data.history("BTCUSDT", asset_class="crypto", interval="1d", exchange="binancefutures")
+btc = anr.data.history("BTCUSDT", asset_class="crypto", interval="1d", exchange="binance_futures")
 
 close = btc.data["close"]
 fast = close.rolling(20).mean()
