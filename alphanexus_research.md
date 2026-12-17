@@ -327,7 +327,7 @@ Run point-in-time, monotonicity, freshness, and anti-lookahead (`release_ts >= o
 Fetch an Alt-Data feed as a UTC `datetime`-indexed `pd.DataFrame` matching Factory's `PyAltFeed.df()`.
 
 **Parameters:**
-- `dataset` : *str* — Dataset name (`'cot'`, `'trading_data'`, `'snd'`, `'inventory'`, `'macro'`, `'cme_bars'`, `'world_bank'`, `'climate'`, etc.).
+- `dataset` : *str* — Dataset name (`'cot'`, `'trading_data'`, `'premium_index'`, `'snd'`, `'inventory'`, `'macro'`, `'cme_bars'`, `'world_bank'`, `'climate'`, etc.).
 - `target` : *str* — Target symbol / series / region (e.g. `'SILVER'`, `'BTC'`, `'ES'`, `'US10Y_REAL'`, `'CL'`, `'SI'`, `'CONUS'`).
 - `tier` : *str, default `'silver'`* — `'silver'` (Raw/Base) or `'gold'` (Derived/Curated).
 - `start`, `end` : *int | float | str | pd.Timestamp, optional* — Start/end filter (ISO date string or UTC epoch seconds).
@@ -348,6 +348,7 @@ cot_markets = anr.data.alt_targets("cot")
 silver_cot = anr.data.alt_data("cot", "SILVER", family="disagg")
 btc_cot    = anr.data.alt_data("cot", "BTC", family="tff")
 btc_td     = anr.data.alt_data("trading_data", "BTCUSDT", resolution="1h", start="2025-10-01")
+btc_pi     = anr.data.alt_data("premium_index", "BTCUSDT", resolution="1h", start="2024-01-01")
 real10y    = anr.data.alt_data("macro", "US10Y_REAL", start="2024-01-01")
 
 # 3. Align weekly COT onto 1h SIE bars without lookahead using merge_asof

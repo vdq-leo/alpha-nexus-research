@@ -9,6 +9,28 @@ from alphanexus.exceptions import APIConnectionError, AlphaNexusError
 
 logger = logging.getLogger("alphanexus.research.data")
 
+MAX_RESEARCH_END_TS = 1767225599  # 2025-12-31 23:59:59 UTC
+MAX_RESEARCH_END_DATE = "2025-12-31"
+_MAX_RESEARCH_CUTOFF = pd.Timestamp("2025-12-31 23:59:59", tz="UTC")
+
+
+def _clamp_end_ts(val: Optional[Union[int, float, str, pd.Timestamp]]) -> int:
+    ts = _to_epoch_sec(val)
+    return min(ts, MAX_RESEARCH_END_TS) if ts is not None else MAX_RESEARCH_END_TS
+
+
+def _cap_df_to_2025(df: pd.DataFrame) -> pd.DataFrame:
+    if df is None or df.empty:
+        return df
+    if isinstance(df.index, pd.DatetimeIndex):
+        idx = df.index.tz_localize("UTC") if df.index.tz is None else df.index.tz_convert("UTC")
+        return df.loc[idx <= _MAX_RESEARCH_CUTOFF]
+    for col in ("datetime", "timestamp", "date", "time", "release_time", "obs_date", "trade_date"):
+        if col in df.columns:
+            ts = pd.to_datetime(df[col], utc=True, errors="coerce")
+            return df.loc[ts.isna() | (ts <= _MAX_RESEARCH_CUTOFF)]
+    return df
+
 def history(
     symbol: Union[str, List[str]], 
     asset_class: str, 
@@ -51,7 +73,7 @@ def history(
         if resp.status_code != 200:
             raise APIConnectionError(f"Failed to fetch data: {resp.status_code} - {resp.text}")
             
-        df = pd.read_parquet(io.BytesIO(resp.content))
+        df = _cap_df_to_2025(pd.read_parquet(io.BytesIO(resp.content)))
         return AssetData(info=params, data=df)
     except Exception as e:
         logger.error(f"Error fetching history for {symbol}: {e}")
@@ -223,21 +245,22 @@ def cot_positioning(
     full: bool = False,
     client: Optional[Client] = None,
 ) -> pd.DataFrame:
-    """Fetch computed COT net positioning, %OI, and Z-score metrics as a DataFrame."""
-    return _request_warehouse(
+    """Fetch computed COT net positioning, %OI, and Z-score metrics as a DataFrame (capped at 2025-12-31)."""
+    df = _request_warehouse(
         "/api/research/cot/positioning",
         params={
             "symbol": symbol,
             "family": family,
             "scope": scope,
             "start_ts": start_ts,
-            "end_ts": end_ts,
+            "end_ts": _clamp_end_ts(end_ts),
             "limit": limit,
             "full": full,
         },
         client=client,
         as_parquet=True,
     )
+    return _cap_df_to_2025(df)
 
 
 def cot_latest(
@@ -281,9 +304,9 @@ def combined(
         "family": family,
         "scope": scope,
         "start_ts": start_ts,
-        "end_ts": end_ts,
+        "end_ts": _clamp_end_ts(end_ts),
     }
-    df = _request_warehouse("/api/research/combined", params=params, client=client, as_parquet=True)
+    df = _cap_df_to_2025(_request_warehouse("/api/research/combined", params=params, client=client, as_parquet=True))
     return AssetData(info={k: v for k, v in params.items() if v is not None}, data=df)
 
 
@@ -333,7 +356,8 @@ def hub_data(
     client: Optional[Client] = None,
 ) -> pd.DataFrame:
     """Fetch a Commodity Hub Silver dataset (world_bank_monthly_prices, macro_daily, inventory_observations, climate_observations, market_daily_bars, fundamental_vintages) as a DataFrame."""
-    return _request_warehouse(
+    capped_end = MAX_RESEARCH_END_DATE if (not end or str(end).strip() > MAX_RESEARCH_END_DATE) else str(end).strip()
+    return _cap_df_to_2025(_request_warehouse(
         f"/api/research/commodity-hub/data/{dataset}",
         params={
             "symbol": symbol,
@@ -344,12 +368,12 @@ def hub_data(
             "metric": metric,
             "area_code": area_code,
             "start": start,
-            "end": end,
+            "end": capped_end,
             "limit": limit,
         },
         client=client,
         as_parquet=True,
-    )
+    ))
 
 
 def _to_epoch_sec(val: Optional[Union[int, float, str, pd.Timestamp]]) -> Optional[int]:
@@ -432,11 +456,11 @@ def alt_data(
         "target": target,
         "tier": tier,
         "start_ts": _to_epoch_sec(start),
-        "end_ts": _to_epoch_sec(end),
+        "end_ts": _clamp_end_ts(end),
         "limit": limit,
         **params,
     }
-    df = _request_warehouse("/api/research/alt", params=q, client=client, as_parquet=True)
+    df = _cap_df_to_2025(_request_warehouse("/api/research/alt", params=q, client=client, as_parquet=True))
     if not raw_ohlcv and not df.empty:
         dummy_cols = [c for c in ("Open", "High", "Low", "Close", "Volume") if c in df.columns]
         if dummy_cols:
