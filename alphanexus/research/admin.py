@@ -1,13 +1,39 @@
 import time
+import requests
 from typing import Any, Dict, Optional
 import pandas as pd
 from alphanexus import get_default_client
 from alphanexus.client import Client
-from alphanexus.exceptions import AlphaNexusError
+from alphanexus.exceptions import APIConnectionError, AlphaNexusError
 
 
 def _resolve_client(client: Optional[Client]) -> Client:
     return client if client is not None else get_default_client()
+
+
+def _req(
+    c: Client,
+    method: str,
+    path: str,
+    params: Optional[Dict[str, Any]] = None,
+    json: Optional[Dict[str, Any]] = None,
+    timeout: int = 30,
+) -> Dict[str, Any]:
+    url = f"{c.base_url}{path}"
+    try:
+        resp = c.session.request(
+            method,
+            url,
+            headers=c.get_auth_headers(),
+            params=params,
+            json=json,
+            timeout=timeout,
+        )
+    except requests.RequestException as e:
+        raise APIConnectionError(f"Network error calling {path}: {e}")
+    if resp.status_code >= 400:
+        raise AlphaNexusError(f"API error {resp.status_code} on {path}: {resp.text}")
+    return resp.json()
 
 
 def strategies(
@@ -39,13 +65,13 @@ def strategies(
         params["env"] = env
     if search:
         params["search"] = search
-    return c.get("/api/admin/strategies", params=params)
+    return _req(c, "GET", "/api/admin/strategies", params=params)
 
 
 def versions(strategy_id: str, client: Optional[Client] = None) -> Dict[str, Any]:
     """List all versions and latest runs for a strategy (Admin only)."""
     c = _resolve_client(client)
-    return c.get(f"/api/admin/strategies/{strategy_id}/versions")
+    return _req(c, "GET", f"/api/admin/strategies/{strategy_id}/versions")
 
 
 def equity(
@@ -56,7 +82,7 @@ def equity(
 ) -> Any:
     """Fetch IS + OOS equity curve for any run_id (Admin only)."""
     c = _resolve_client(client)
-    res = c.get(f"/api/admin/runs/{run_id}/equity", params={"resample": resample})
+    res = _req(c, "GET", f"/api/admin/runs/{run_id}/equity", params={"resample": resample})
     if not as_df:
         return res
 
@@ -78,7 +104,7 @@ def equity(
 def status(run_id: str, client: Optional[Client] = None) -> Dict[str, Any]:
     """Check status and summary metrics of a backtest run (Admin only)."""
     c = _resolve_client(client)
-    return c.get(f"/api/admin/runs/{run_id}/status")
+    return _req(c, "GET", f"/api/admin/runs/{run_id}/status")
 
 
 def backtest(
@@ -104,7 +130,7 @@ def backtest(
     if cash is not None:
         payload["cash"] = float(cash)
 
-    resp = c.post(f"/api/admin/strategies/{strategy_id}/backtest", json=payload)
+    resp = _req(c, "POST", f"/api/admin/strategies/{strategy_id}/backtest", json=payload)
     run_id = resp.get("run_id")
     if not wait or not run_id:
         return resp
